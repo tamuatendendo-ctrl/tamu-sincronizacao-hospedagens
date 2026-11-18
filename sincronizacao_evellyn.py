@@ -532,12 +532,13 @@ def planejar_insercoes(existentes, novas):
         ),
     )
 
-    # O histórico anterior a DATA_INICIO_MINIMO é preservado como está.
-    # A validação cronológica se aplica somente à área de sincronização
-    # (reservas com check-in a partir de 01/10/2026).
+    # O histórico anterior ao início da janela desta execução é preservado
+    # como está. Somente reservas com check-in dentro/apos a janela atual
+    # participam da validação e do posicionamento cronológico das novas.
+    data_inicio_execucao, _ = calcular_periodo()
     existentes_sincronizacao = [
         r for r in existentes_operacionais
-        if r["checkin"] >= DATA_INICIO_MINIMO
+        if r["checkin"] >= data_inicio_execucao
     ]
     chaves_sincronizacao = [
         chave_reserva(r["checkin"], r["apto"])
@@ -562,15 +563,19 @@ def planejar_insercoes(existentes, novas):
                 f"apto {segunda['apto']} | {segunda['nome']}"
             )
 
-    if not existentes_operacionais:
+    if not existentes_sincronizacao:
+        ultima_linha = max(
+            (r["linha"] for r in existentes_operacionais),
+            default=LINHA_INICIAL_DADOS - 1,
+        )
         return [{
-            "linha_original": LINHA_INICIAL_DADOS,
+            "linha_original": ultima_linha + 1,
             "reservas": novas_ordenadas,
             "quantidade": len(novas_ordenadas),
         }] if novas_ordenadas else []
 
-    # Monta a sequencia cronologica virtual usando somente as reservas
-    # existentes que estao na area operacional.
+    # Monta a sequência virtual somente com reservas da janela atual
+    # ou posteriores. O histórico anterior não interfere no ordenamento.
     virtual = [
         {
             "tipo": "existente",
@@ -578,7 +583,7 @@ def planejar_insercoes(existentes, novas):
             "chave": chave_reserva(r["checkin"], r["apto"]),
             "linha_original": r["linha"],
         }
-        for r in existentes_operacionais
+        for r in existentes_sincronizacao
     ]
 
     for reserva in novas_ordenadas:
@@ -601,7 +606,8 @@ def planejar_insercoes(existentes, novas):
         })
 
     ultima_linha_existente = max(
-        r["linha"] for r in existentes_operacionais
+        (r["linha"] for r in existentes_operacionais),
+        default=LINHA_INICIAL_DADOS - 1,
     )
 
     operacoes_por_linha = {}
