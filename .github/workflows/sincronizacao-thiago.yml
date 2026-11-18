@@ -2,6 +2,12 @@ name: Sincronização Stays — Thiago
 
 on:
   workflow_dispatch:
+    inputs:
+      executar_real:
+        description: "Efetivar a sincronização (gravar reservas e IDs no LOG)"
+        required: true
+        type: boolean
+        default: false
   schedule:
     - cron: "*/30 * * * *"
 
@@ -18,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SIMULACAO: "true"
+      SIMULACAO: ${{ github.event_name == 'workflow_dispatch' && inputs.executar_real == true && 'false' || 'true' }}
       STAYS_LOGIN: ${{ secrets.STAYS_LOGIN_THIAGO }}
       STAYS_SENHA: ${{ secrets.STAYS_SENHA_THIAGO }}
       TZ: "America/Sao_Paulo"
@@ -59,7 +65,7 @@ jobs:
           service_account: "tamu-sheets@project-7434943c-993b-4c0e-a4f.iam.gserviceaccount.com"
           create_credentials_file: true
 
-      - name: Executar simulação Thiago
+      - name: Executar sincronização Thiago (simulação ou real)
         if: "${{ steps.secrets.outputs.configured == 'true' }}"
         run: python sincronizar_hospedagens.py
 
