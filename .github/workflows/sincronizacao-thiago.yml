@@ -8,8 +8,6 @@ on:
         required: true
         type: boolean
         default: false
-  schedule:
-    - cron: "*/30 * * * *"
 
 concurrency:
   group: sincronizacao-thiago
@@ -24,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SIMULACAO: ${{ github.event_name == 'schedule' && 'false' || (github.event_name == 'workflow_dispatch' && inputs.executar_real == true && 'false' || 'true') }}
+      SIMULACAO: ${{ inputs.executar_real == true && 'false' || 'true' }}
       STAYS_LOGIN: ${{ secrets.STAYS_LOGIN_THIAGO }}
       STAYS_SENHA: ${{ secrets.STAYS_SENHA_THIAGO }}
       TZ: "America/Sao_Paulo"
