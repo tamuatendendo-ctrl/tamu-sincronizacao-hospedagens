@@ -541,11 +541,22 @@ def planejar_insercoes(existentes, novas):
         chave_reserva(r["checkin"], r["apto"])
         for r in existentes_operacionais
     ]
-    if any(atual > seguinte for atual, seguinte in zip(chaves_existentes, chaves_existentes[1:])):
-        raise RuntimeError(
-            f"A aba {ABA_HOSPEDAGENS} possui reservas fora de ordem cronológica "
-            f"a partir da linha {LINHA_INICIAL_DADOS}. Nenhuma alteração foi feita."
-        )
+    for indice, (atual, seguinte) in enumerate(
+        zip(chaves_existentes, chaves_existentes[1:])
+    ):
+        if atual > seguinte:
+            primeira = existentes_operacionais[indice]
+            segunda = existentes_operacionais[indice + 1]
+            raise RuntimeError(
+                f"A aba {ABA_HOSPEDAGENS} possui reservas fora de ordem cronológica. "
+                f"Nenhuma alteração foi feita.\n"
+                f"  Primeira reserva: linha {primeira['linha']} | "
+                f"check-in {primeira['checkin'].strftime('%d/%m/%Y')} | "
+                f"apto {primeira['apto']} | {primeira['nome']}\n"
+                f"  Reserva seguinte: linha {segunda['linha']} | "
+                f"check-in {segunda['checkin'].strftime('%d/%m/%Y')} | "
+                f"apto {segunda['apto']} | {segunda['nome']}"
+            )
 
     if not existentes_operacionais:
         return [{
