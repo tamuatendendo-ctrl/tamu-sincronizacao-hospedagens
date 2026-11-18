@@ -532,27 +532,31 @@ def planejar_insercoes(existentes, novas):
         ),
     )
 
-    # Se nao houver nenhuma reserva existente na area operacional,
-    # todas as novas entram consecutivamente a partir da linha 1325.
-    # Não reordenar automaticamente registros existentes: isso poderia
-    # deslocar dados manuais. Se a área operacional já estiver fora de
-    # ordem cronológica, interrompe antes de qualquer gravação.
-    chaves_existentes = [
+    # O histórico anterior a DATA_INICIO_MINIMO é preservado como está.
+    # A validação cronológica se aplica somente à área de sincronização
+    # (reservas com check-in a partir de 01/10/2026).
+    existentes_sincronizacao = [
+        r for r in existentes_operacionais
+        if r["checkin"] >= DATA_INICIO_MINIMO
+    ]
+    chaves_sincronizacao = [
         chave_reserva(r["checkin"], r["apto"])
-        for r in existentes_operacionais
+        for r in existentes_sincronizacao
     ]
     for indice, (atual, seguinte) in enumerate(
-        zip(chaves_existentes, chaves_existentes[1:])
+        zip(chaves_sincronizacao, chaves_sincronizacao[1:])
     ):
         if atual > seguinte:
-            primeira = existentes_operacionais[indice]
-            segunda = existentes_operacionais[indice + 1]
+            primeira = existentes_sincronizacao[indice]
+            segunda = existentes_sincronizacao[indice + 1]
             raise RuntimeError(
-                f"A aba {ABA_HOSPEDAGENS} possui reservas fora de ordem cronológica. "
-                f"Nenhuma alteração foi feita.\n"
+                f"A área de sincronização da aba {ABA_HOSPEDAGENS} possui "
+                f"reservas fora de ordem cronológica a partir de "
+                f"{DATA_INICIO_MINIMO.strftime('%d/%m/%Y')}. "
+                f"Nenhuma alteração foi feita.\\n"
                 f"  Primeira reserva: linha {primeira['linha']} | "
                 f"check-in {primeira['checkin'].strftime('%d/%m/%Y')} | "
-                f"apto {primeira['apto']} | {primeira['nome']}\n"
+                f"apto {primeira['apto']} | {primeira['nome']}\\n"
                 f"  Reserva seguinte: linha {segunda['linha']} | "
                 f"check-in {segunda['checkin'].strftime('%d/%m/%Y')} | "
                 f"apto {segunda['apto']} | {segunda['nome']}"
