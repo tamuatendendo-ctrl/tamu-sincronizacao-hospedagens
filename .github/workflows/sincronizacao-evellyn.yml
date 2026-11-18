@@ -32,6 +32,8 @@ jobs:
           cache: pip
       - name: Instalar dependências
         run: python -m pip install -r requirements.txt
+      - name: Validar sintaxe dos scripts
+        run: python -m compileall -q sincronizar_hospedagens.py sincronizacao_evellyn.py test_sincronizacao.py
       - name: Validar testes locais de segurança e inserção
         run: python test_sincronizacao.py
       - name: Verificar configuração dos secrets
