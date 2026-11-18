@@ -553,7 +553,7 @@ def planejar_insercoes(existentes, novas):
             raise RuntimeError(
                 f"A área de sincronização da aba {ABA_HOSPEDAGENS} possui "
                 f"reservas fora de ordem cronológica a partir de "
-                f"{DATA_INICIO_MINIMO.strftime('%d/%m/%Y')}. "
+                f"{data_inicio_execucao.strftime('%d/%m/%Y')}. "
                 f"Nenhuma alteração foi feita.\n"
                 f"  Primeira reserva: linha {primeira['linha']} | "
                 f"check-in {primeira['checkin'].strftime('%d/%m/%Y')} | "
