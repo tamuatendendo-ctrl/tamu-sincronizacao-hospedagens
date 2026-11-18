@@ -925,254 +925,156 @@ def chave_identidade_linha(reserva):
 
 
 def planejar_insercoes(existentes, novas):
-
     """
-
     Calcula as inserções exclusivamente na área operacional.
 
-
-
     As linhas 1..3364 sao uma barreira absoluta.
-
     Reservas existentes abaixo da barreira nunca sao sobrescritas: quando
-
     uma nova reserva precisa entrar antes delas, uma linha inteira e criada
-
     naquele ponto, deslocando a reserva existente para baixo.
 
-
-
     O retorno e ordenado da maior linha para a menor, que e a ordem segura
-
     para aplicar as insercoes fisicas.
-
     """
-
     existentes_operacionais = sorted(
-
         [r for r in existentes if r["linha"] >= LINHA_INICIAL_DADOS],
-
         key=lambda r: r["linha"],
-
     )
-
-
 
     novas_ordenadas = sorted(
-
         novas,
-
         key=lambda r: (
-
             chave_reserva(r["checkin"], r["apto"]),
-
             str(r["id"]),
-
         ),
-
     )
 
-
-
-    # Se nao houver nenhuma reserva existente na area operacional,
-
-    # todas as novas entram consecutivamente a partir da linha 3365.
-
-    # Não reordenar automaticamente registros existentes: isso poderia
-    # deslocar dados manuais. Se a área operacional já estiver fora de
-    # ordem cronológica, interrompe antes de qualquer gravação.
-    chaves_existentes = [
-        chave_reserva(r["checkin"], r["apto"])
-        for r in existentes_operacionais
+    # O histórico anterior ao início da janela desta execução é preservado
+    # como está. Somente reservas com check-in dentro/apos a janela atual
+    # participam da validação e do posicionamento cronológico das novas.
+    data_inicio_execucao, _ = calcular_periodo()
+    existentes_sincronizacao = [
+        r for r in existentes_operacionais
+        if r["checkin"] >= data_inicio_execucao
     ]
-    if any(atual > seguinte for atual, seguinte in zip(chaves_existentes, chaves_existentes[1:])):
-        raise RuntimeError(
-            f"A aba {ABA_HOSPEDAGENS} possui reservas fora de ordem cronológica "
-            f"a partir da linha {LINHA_INICIAL_DADOS}. Nenhuma alteração foi feita."
+    chaves_sincronizacao = [
+        chave_reserva(r["checkin"], r["apto"])
+        for r in existentes_sincronizacao
+    ]
+    for indice, (atual, seguinte) in enumerate(
+        zip(chaves_sincronizacao, chaves_sincronizacao[1:])
+    ):
+        if atual > seguinte:
+            primeira = existentes_sincronizacao[indice]
+            segunda = existentes_sincronizacao[indice + 1]
+            raise RuntimeError(
+                f"A área de sincronização da aba {ABA_HOSPEDAGENS} possui "
+                f"reservas fora de ordem cronológica a partir de "
+                f"{data_inicio_execucao.strftime('%d/%m/%Y')}. "
+                f"Nenhuma alteração foi feita.\n"
+                f"  Primeira reserva: linha {primeira['linha']} | "
+                f"check-in {primeira['checkin'].strftime('%d/%m/%Y')} | "
+                f"apto {primeira['apto']} | {primeira['nome']}\n"
+                f"  Reserva seguinte: linha {segunda['linha']} | "
+                f"check-in {segunda['checkin'].strftime('%d/%m/%Y')} | "
+                f"apto {segunda['apto']} | {segunda['nome']}"
+            )
+
+    if not existentes_sincronizacao:
+        ultima_linha = max(
+            (r["linha"] for r in existentes_operacionais),
+            default=LINHA_INICIAL_DADOS - 1,
         )
-
-    if not existentes_operacionais:
-
         return [{
-
-            "linha_original": LINHA_INICIAL_DADOS,
-
+            "linha_original": ultima_linha + 1,
             "reservas": novas_ordenadas,
-
             "quantidade": len(novas_ordenadas),
-
         }] if novas_ordenadas else []
 
-
-
-    # Monta a sequencia cronologica virtual usando somente as reservas
-
-    # existentes que estao na area operacional.
-
+    # Monta a sequência virtual somente com reservas da janela atual
+    # ou posteriores. O histórico anterior não interfere no ordenamento.
     virtual = [
-
         {
-
             "tipo": "existente",
-
             "registro": r,
-
             "chave": chave_reserva(r["checkin"], r["apto"]),
-
             "linha_original": r["linha"],
-
         }
-
-        for r in existentes_operacionais
-
+        for r in existentes_sincronizacao
     ]
 
-
-
     for reserva in novas_ordenadas:
-
         nova_chave = chave_reserva(reserva["checkin"], reserva["apto"])
 
-
-
         # Inserir antes da primeira reserva existente que seja
-
         # cronologicamente posterior. Em caso de mesma chave, as novas
-
         # ficam juntas, mantendo a ordem pelo ID.
-
         pos = len(virtual)
-
         for i, item in enumerate(virtual):
-
             if item["tipo"] == "existente" and item["chave"] > nova_chave:
-
                 pos = i
-
                 break
 
-
-
         virtual.insert(pos, {
-
             "tipo": "nova",
-
             "registro": reserva,
-
             "chave": nova_chave,
-
             "linha_original": None,
-
         })
 
-
-
     ultima_linha_existente = max(
-
-        r["linha"] for r in existentes_operacionais
-
+        (r["linha"] for r in existentes_operacionais),
+        default=LINHA_INICIAL_DADOS - 1,
     )
-
-
 
     operacoes_por_linha = {}
 
-
-
     for indice, item in enumerate(virtual):
-
         if item["tipo"] != "nova":
-
             continue
 
-
-
         # A nova reserva entra antes da primeira reserva EXISTENTE que
-
         # aparece depois dela na sequencia virtual.
-
         linha_insercao = None
-
         for posterior in virtual[indice + 1:]:
-
             if posterior["tipo"] == "existente":
-
                 linha_insercao = posterior["linha_original"]
-
                 break
 
-
-
         # Se nao existe reserva posterior, entra depois da ultima reserva
-
         # existente atualmente.
-
         if linha_insercao is None:
-
             linha_insercao = ultima_linha_existente + 1
 
-
-
         if linha_insercao < LINHA_INICIAL_DADOS:
-
             raise RuntimeError(
-
                 f"ERRO DE SEGURANCA: tentativa de insercao na linha "
-
                 f"{linha_insercao}. O minimo permitido e "
-
                 f"{LINHA_INICIAL_DADOS}."
-
             )
-
-
 
         operacoes_por_linha.setdefault(linha_insercao, []).append(
-
             item["registro"]
-
         )
-
-
 
     operacoes = []
-
     for linha, reservas in operacoes_por_linha.items():
-
         reservas.sort(
-
             key=lambda r: (
-
                 chave_reserva(r["checkin"], r["apto"]),
-
                 str(r["id"]),
-
             )
-
         )
-
         operacoes.append({
-
             "linha_original": linha,
-
             "reservas": reservas,
-
             "quantidade": len(reservas),
-
         })
 
-
-
     # Maior para menor: uma insercao abaixo nao altera a linha de uma
-
     # insercao que sera feita acima.
-
     operacoes.sort(key=lambda op: op["linha_original"], reverse=True)
-
     return operacoes
-
-
-
 
 
 def mapa_linhas_simulacao(operacoes):
