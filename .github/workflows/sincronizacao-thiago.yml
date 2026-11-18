@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   sincronizar:
@@ -18,7 +19,6 @@ jobs:
     timeout-minutes: 10
     env:
       SIMULACAO: "true"
-      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       STAYS_LOGIN: ${{ secrets.STAYS_LOGIN_THIAGO }}
       STAYS_SENHA: ${{ secrets.STAYS_SENHA_THIAGO }}
       TZ: America/Sao_Paulo
@@ -36,19 +36,26 @@ jobs:
         run: python -m compileall -q sincronizar_hospedagens.py sincronizacao_evellyn.py test_sincronizacao.py
       - name: Validar testes locais de segurança e inserção
         run: python test_sincronizacao.py
-      - name: Verificar configuração dos secrets
+      - name: Verificar credenciais Stays
         id: secrets
         shell: bash
         run: |
-          if [[ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" && -n "$STAYS_LOGIN" && -n "$STAYS_SENHA" ]]; then
+          if [[ -n "$STAYS_LOGIN" && -n "$STAYS_SENHA" ]]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Autenticar no Google Cloud via Workload Identity Federation
+        if: steps.secrets.outputs.configured == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: "projects/132560646223/locations/global/workloadIdentityPools/tamu-github-actions/providers/github"
+          service_account: "tamu-sheets@project-7434943c-993b-4c0e-a4f.iam.gserviceaccount.com"
+          create_credentials_file: true
       - name: Executar simulação Thiago
         if: steps.secrets.outputs.configured == 'true'
         run: python sincronizar_hospedagens.py
-      - name: Informar secrets ausentes
+      - name: Informar secrets Stays ausentes
         if: steps.secrets.outputs.configured != 'true'
         run: |
-          echo "Execução não iniciada: configure GOOGLE_SERVICE_ACCOUNT_JSON e as credenciais Stays deste processo em Settings → Secrets and variables → Actions." >> "$GITHUB_STEP_SUMMARY"
+          echo "Execução não iniciada: configure STAYS_LOGIN_THIAGO e STAYS_SENHA_THIAGO em Settings → Secrets and variables → Actions." >> "$GITHUB_STEP_SUMMARY"
