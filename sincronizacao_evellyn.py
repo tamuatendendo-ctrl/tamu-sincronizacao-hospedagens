@@ -357,8 +357,6 @@ def consultar_stays(apartamentos, data_minima, data_maxima):
     )
 
     print(f"  HTTP: {resposta.status_code}")
-    print("\nRESPOSTA DETALHADA DA STAYS:")
-    print(resposta.text[:3000])
 
     resposta.raise_for_status()
     dados = resposta.json()
