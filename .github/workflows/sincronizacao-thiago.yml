@@ -50,4 +50,5 @@ jobs:
         run: python sincronizar_hospedagens.py
       - name: Informar secrets ausentes
         if: steps.secrets.outputs.configured != 'true'
-        run: echo "Execução não iniciada: configure GOOGLE_SERVICE_ACCOUNT_JSON e as credenciais Stays deste processo em Settings → Secrets and variables → Actions." >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Execução não iniciada: configure GOOGLE_SERVICE_ACCOUNT_JSON e as credenciais Stays deste processo em Settings → Secrets and variables → Actions." >> "$GITHUB_STEP_SUMMARY"
