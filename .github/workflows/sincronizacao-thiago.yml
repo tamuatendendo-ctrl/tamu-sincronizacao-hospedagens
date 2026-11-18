@@ -1,0 +1,51 @@
+name: Sincronização Stays — Thiago
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+concurrency:
+  group: sincronizacao-thiago
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SIMULACAO: "true"
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      STAYS_LOGIN: ${{ secrets.STAYS_LOGIN_THIAGO }}
+      STAYS_SENHA: ${{ secrets.STAYS_SENHA_THIAGO }}
+      TZ: America/Sao_Paulo
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependências
+        run: python -m pip install -r requirements.txt
+      - name: Validar testes locais de segurança e inserção
+        run: python test_sincronizacao.py
+      - name: Verificar configuração dos secrets
+        id: secrets
+        shell: bash
+        run: |
+          if [[ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" && -n "$STAYS_LOGIN" && -n "$STAYS_SENHA" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Executar simulação Thiago
+        if: steps.secrets.outputs.configured == 'true'
+        run: python sincronizar_hospedagens.py
+      - name: Informar secrets ausentes
+        if: steps.secrets.outputs.configured != 'true'
+        run: echo "Execução não iniciada: configure GOOGLE_SERVICE_ACCOUNT_JSON e as credenciais Stays deste processo em Settings → Secrets and variables → Actions." >> "$GITHUB_STEP_SUMMARY"
