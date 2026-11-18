@@ -89,4 +89,28 @@ for mod in scripts:
         pass
     else:
         raise AssertionError("planilha fora de ordem deveria bloquear")
-print("OK: 2 scripts, 2.000 cenários aleatórios, parse de datas, bloqueio cronológico e proteção de escrita em simulação.")
+
+    # Regressão: histórico anterior à janela pode estar fora de ordem sem
+    # bloquear a sincronização das reservas atuais/futuras.
+    historico_fora_de_ordem = [
+        {"linha": start, "apto": "100", "checkin": date(2026, 11, 16),
+         "checkout": date(2026, 11, 18), "nome": "historico-mais-recente"},
+        {"linha": start + 1, "apto": "101", "checkin": date(2026, 11, 14),
+         "checkout": date(2026, 11, 17), "nome": "historico-mais-antigo"},
+        {"linha": start + 2, "apto": "102", "checkin": date(2026, 11, 20),
+         "checkout": date(2026, 11, 22), "nome": "futura-1"},
+        {"linha": start + 3, "apto": "103", "checkin": date(2026, 11, 22),
+         "checkout": date(2026, 11, 24), "nome": "futura-2"},
+    ]
+    nova_futura = [{
+        "id": f"historico-{mod.__name__}",
+        "apto": "104",
+        "nome": "nova-futura",
+        "checkin": date(2026, 11, 21),
+        "checkout": date(2026, 11, 23),
+    }]
+    operacoes_historico = mod.planejar_insercoes(historico_fora_de_ordem, nova_futura)
+    assert operacoes_historico, "histórico fora de ordem não deve bloquear reservas futuras"
+    assert all(op["linha_original"] >= mod.LINHA_INICIAL_DADOS for op in operacoes_historico)
+
+print("OK: 2 scripts, 2.002 cenários aleatórios, parse de datas, bloqueio cronológico futuro e tolerância a histórico e proteção de escrita em simulação.")
