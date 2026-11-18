@@ -5,6 +5,7 @@ from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 
 import gspread
+import google.auth
 import requests
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
@@ -195,6 +196,14 @@ def conectar_google():
         cliente = gspread.authorize(creds)
         return cliente.open(PLANILHA)
 
+    # GitHub Actions: autenticação sem chave privada via Workload Identity Federation.
+    # A action google-github-actions/auth cria o arquivo de credenciais externas
+    # e define GOOGLE_APPLICATION_CREDENTIALS para esta etapa.
+    if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+        creds, _ = google.auth.default(scopes=SCOPES)
+        cliente = gspread.authorize(creds)
+        return cliente.open(PLANILHA)
+
     # Compatibilidade com execução local via OAuth já utilizado nos BATs.
     creds = None
     if os.path.exists(TOKEN_FILE):
@@ -215,7 +224,7 @@ def conectar_google():
         if not creds or not creds.valid:
             if not os.path.exists(CREDENTIALS_FILE):
                 raise FileNotFoundError(
-                    f"Arquivo não encontrado: {CREDENTIALS_FILE}. Configure GOOGLE_SERVICE_ACCOUNT_JSON na nuvem."
+                    f"Arquivo não encontrado: {CREDENTIALS_FILE}. Configure Workload Identity Federation no GitHub Actions ou GOOGLE_SERVICE_ACCOUNT_JSON."
                 )
             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
             creds = flow.run_local_server(port=0)
