@@ -783,10 +783,12 @@ def main():
     }
 
     novas = []
+    ignoradas_log = 0
     ignoradas_planilha = 0
 
     for reserva in reservas_stays:
         if reserva["id"] in ids_log:
+            ignoradas_log += 1
             continue
 
         if chave_identidade_reserva(reserva) in identidades_existentes:
@@ -795,8 +797,9 @@ def main():
 
         novas.append(reserva)
 
-    print(f"\nNovas reservas para sincronizar: {len(novas)}")
+    print(f"\nReservas já registradas no LOG ignoradas: {ignoradas_log}")
     print(f"Reservas já existentes na planilha ignoradas: {ignoradas_planilha}")
+    print(f"Novas reservas para sincronizar: {len(novas)}")
 
     if not novas:
         print("\nNenhuma nova reserva encontrada.")
