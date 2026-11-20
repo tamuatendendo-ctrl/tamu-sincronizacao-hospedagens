@@ -78,6 +78,11 @@ for mod in scripts:
         for reservation in new:
             assert rows[mapping[reservation["id"]]] == ("new",reservation["id"])
 
+    # Fixa a janela para que os testes cronológicos não dependam do dia
+    # em que o GitHub Actions executar a suíte.
+    calcular_periodo_original = mod.calcular_periodo
+    mod.calcular_periodo = lambda: (date(2026, 11, 18), date(2026, 11, 25))
+
     d1,d2=date(2026,11,20),date(2026,11,19)
     bad=[
         {"linha":mod.LINHA_INICIAL_DADOS,"apto":"100","checkin":d1,"checkout":d1,"nome":"a"},
@@ -112,5 +117,8 @@ for mod in scripts:
     operacoes_historico = mod.planejar_insercoes(historico_fora_de_ordem, nova_futura)
     assert operacoes_historico, "histórico fora de ordem não deve bloquear reservas futuras"
     assert all(op["linha_original"] >= mod.LINHA_INICIAL_DADOS for op in operacoes_historico)
+
+    # Restaura a função original antes de testar o próximo script.
+    mod.calcular_periodo = calcular_periodo_original
 
 print("OK: 2 scripts, 2.002 cenários aleatórios, parse de datas, bloqueio cronológico futuro e tolerância a histórico e proteção de escrita em simulação.")
