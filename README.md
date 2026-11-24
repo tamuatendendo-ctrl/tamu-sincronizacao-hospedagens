@@ -22,19 +22,27 @@ Em **Settings → Secrets and variables → Actions**, configure:
 - `GOOGLE_SERVICE_ACCOUNT_JSON`: conteúdo integral do JSON da conta de serviço Google.
 - `STAYS_LOGIN_THIAGO` e `STAYS_SENHA_THIAGO`: credenciais Stays do processo Thiago.
 - `STAYS_LOGIN_EVELLYN` e `STAYS_SENHA_EVELLYN`: credenciais Stays do processo Evellyn.
+- `HEALTHCHECKS_PING_URL_THIAGO`: URL privada de ping do check Healthchecks da sincronização Thiago.
+- `HEALTHCHECKS_PING_URL_EVELLYN`: URL privada de ping do check Healthchecks da sincronização Evellyn.
 
-Os workflows ignoram a execução Stays se os secrets necessários ainda não estiverem configurados.
+Não inclua URLs privadas, tokens ou credenciais diretamente nos arquivos do repositório.
 
-## Agendamento
+## Monitoramento de falhas
 
-Cada workflow executa a cada 30 minutos (`*/30 * * * *`, UTC) e pode ser iniciado manualmente na aba **Actions**. Cálculo de datas e registros de horário usam `America/Sao_Paulo`. Cada processo tem seu próprio grupo de concorrência.
+Cada processo possui um check independente no Healthchecks.io. O workflow envia um ping de sucesso ao concluir e, em caso de falha, um ping `/fail` com a identificação do processo e o link da execução do GitHub Actions. Configure a integração do Telegram nos dois checks do Healthchecks para receber os alertas.
+
+Os workflows são iniciados manualmente pela aba **Actions**. Portanto, esse monitoramento avisa sobre falhas nas execuções realizadas; não representa um agendamento periódico nem alerta sobre ausência de execução.
+
+## Execução
+
+Cada workflow pode ser iniciado manualmente na aba **Actions**. A opção `executar_real` vem desmarcada por padrão: marque-a somente quando quiser efetivar gravações na planilha. Cálculo de datas e registros de horário usam `America/Sao_Paulo`. Cada processo tem seu próprio grupo de concorrência.
 
 ## Regras de preservação
 
 - As inserções são feitas com linhas inteiras, deslocando registros existentes para baixo.
 - A–D são preenchidas automaticamente; E–K das novas linhas ficam vazias para preenchimento manual.
 - Cada processo consulta sua própria aba de log para evitar IDs já registrados.
-- Se encontrar reservas existentes fora da ordem cronológica, interrompe antes de gravar.
+- Inversões cronológicas preexistentes são registradas como aviso; não bloqueiam a sincronização nem provocam reordenação das reservas existentes.
 - Evellyn: linhas 1–1324 protegidas; inserção a partir da 1325.
 - Thiago: linhas 1–3364 protegidas; inserção a partir da 3365.
 
