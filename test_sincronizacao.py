@@ -88,12 +88,18 @@ for mod in scripts:
         {"linha":mod.LINHA_INICIAL_DADOS,"apto":"100","checkin":d1,"checkout":d1,"nome":"a"},
         {"linha":mod.LINHA_INICIAL_DADOS+1,"apto":"100","checkin":d2,"checkout":d2,"nome":"b"},
     ]
-    try:
-        mod.planejar_insercoes(bad,[{"id":"x","apto":"100","checkin":d1,"checkout":d1,"nome":"x"}])
-    except RuntimeError:
-        pass
-    else:
-        raise AssertionError("planilha fora de ordem deveria bloquear")
+    # Regressão: inversão na ordem das datas não pode bloquear a
+    # sincronização. As linhas existentes são preservadas; a nova reserva
+    # deve ser planejada dentro da área operacional protegida.
+    operacoes_fora_de_ordem = mod.planejar_insercoes(
+        bad,
+        [{"id":"x","apto":"100","checkin":d1,"checkout":d1,"nome":"x"}],
+    )
+    assert operacoes_fora_de_ordem, "ordem preexistente não deve bloquear a sincronização"
+    assert all(
+        op["linha_original"] >= mod.LINHA_INICIAL_DADOS
+        for op in operacoes_fora_de_ordem
+    )
 
     # Regressão: histórico anterior à janela pode estar fora de ordem sem
     # bloquear a sincronização das reservas atuais/futuras.
@@ -121,4 +127,4 @@ for mod in scripts:
     # Restaura a função original antes de testar o próximo script.
     mod.calcular_periodo = calcular_periodo_original
 
-print("OK: 2 scripts, 2.002 cenários aleatórios, parse de datas, bloqueio cronológico futuro e tolerância a histórico e proteção de escrita em simulação.")
+print("OK: 2 scripts, 2.002 cenários aleatórios, parse de datas, tolerância a inversões cronológicas e proteção de escrita em simulação.")
