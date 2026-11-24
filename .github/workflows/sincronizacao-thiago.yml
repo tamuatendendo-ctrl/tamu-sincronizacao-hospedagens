@@ -27,6 +27,17 @@ jobs:
       STAYS_SENHA: ${{ secrets.STAYS_SENHA_THIAGO }}
       TZ: "America/Sao_Paulo"
     steps:
+      - name: Healthchecks — iniciar execução
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_THIAGO }}
+        shell: bash
+        run: |
+          if [[ -z "$HEALTHCHECKS_PING_URL" ]]; then
+            echo "::warning::Secret HEALTHCHECKS_PING_URL_THIAGO não configurado; monitoramento não iniciado."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 10 "${HEALTHCHECKS_PING_URL%/}/start" || echo "::warning::Não foi possível enviar o início ao Healthchecks."
+
       - name: Baixar repositório
         uses: actions/checkout@v4
 
