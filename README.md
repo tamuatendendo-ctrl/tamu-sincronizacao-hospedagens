@@ -29,7 +29,7 @@ Não inclua URLs privadas, tokens ou credenciais diretamente nos arquivos do rep
 
 ## Monitoramento de falhas
 
-Cada processo possui um check independente no Healthchecks.io. O workflow envia um ping de sucesso ao concluir e, em caso de falha, um ping `/fail` com a identificação do processo e o link da execução do GitHub Actions. Configure a integração do Telegram nos dois checks do Healthchecks para receber os alertas.
+Cada processo possui um check independente no Healthchecks.io. O workflow envia sinais de início e sucesso; em caso de falha, envia um ping `/fail` com a identificação do processo e o link da execução do GitHub Actions. O sinal de início permite ao Healthchecks detectar uma execução que não termina dentro do período de tolerância. Configure a integração do Telegram nos dois checks para receber os alertas. Como as execuções são manuais, recomenda-se configurar o período do check para 365 dias e a tolerância (grace) para 30 minutos: assim, a ausência de execuções não gera alerta recorrente, mas uma execução iniciada sem conclusão é detectada.
 
 Os workflows são iniciados manualmente pela aba **Actions**. Portanto, esse monitoramento avisa sobre falhas nas execuções realizadas; não representa um agendamento periódico nem alerta sobre ausência de execução.
 
