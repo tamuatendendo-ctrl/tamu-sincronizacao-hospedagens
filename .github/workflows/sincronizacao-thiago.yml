@@ -67,7 +67,39 @@ jobs:
         if: "${{ steps.secrets.outputs.configured == 'true' }}"
         run: python sincronizar_hospedagens.py
 
-      - name: Informar secrets Stays ausentes
+      - name: Interromper se credenciais Stays estiverem ausentes
         if: "${{ steps.secrets.outputs.configured != 'true' }}"
         run: |
           echo "Execução não iniciada: configure STAYS_LOGIN_THIAGO e STAYS_SENHA_THIAGO em Settings > Secrets and variables > Actions." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Healthchecks — confirmar sucesso
+        if: success()
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_THIAGO }}
+        shell: bash
+        run: |
+          if [[ -z "$HEALTHCHECKS_PING_URL" ]]; then
+            echo "::warning::Secret HEALTHCHECKS_PING_URL_THIAGO não configurado; alerta de sucesso não enviado."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 10 "${HEALTHCHECKS_PING_URL%/}" || echo "::warning::Não foi possível enviar confirmação de sucesso ao Healthchecks."
+
+  notificar_falha:
+    needs: sincronizar
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Healthchecks — reportar falha
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_THIAGO }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          if [[ -z "$HEALTHCHECKS_PING_URL" ]]; then
+            echo "::warning::Secret HEALTHCHECKS_PING_URL_THIAGO não configurado; alerta de falha não enviado."
+            exit 0
+          fi
+          mensagem="Falha na sincronização Stays — Thiago. Execução: $RUN_URL"
+          curl --fail --silent --show-error --max-time 10 -X POST --data-binary "$mensagem" "${HEALTHCHECKS_PING_URL%/}/fail"
