@@ -540,28 +540,38 @@ def planejar_insercoes(existentes, novas):
         r for r in existentes_operacionais
         if r["checkin"] >= data_inicio_execucao
     ]
-    chaves_sincronizacao = [
-        chave_reserva(r["checkin"], r["apto"])
-        for r in existentes_sincronizacao
-    ]
-    for indice, (atual, seguinte) in enumerate(
-        zip(chaves_sincronizacao, chaves_sincronizacao[1:])
+    # A ordenação preexistente é apenas diagnóstica: nunca deve
+    # interromper a sincronização nem provocar reordenação do conteúdo manual.
+    # A comparação é somente pela data; apartamentos no mesmo dia podem
+    # aparecer em qualquer ordem sem caracterizar erro cronológico.
+    inversoes_data = []
+    for primeira, segunda in zip(
+        existentes_sincronizacao,
+        existentes_sincronizacao[1:],
     ):
-        if atual > seguinte:
-            primeira = existentes_sincronizacao[indice]
-            segunda = existentes_sincronizacao[indice + 1]
-            raise RuntimeError(
-                f"A área de sincronização da aba {ABA_HOSPEDAGENS} possui "
-                f"reservas fora de ordem cronológica a partir de "
-                f"{data_inicio_execucao.strftime('%d/%m/%Y')}. "
-                f"Nenhuma alteração foi feita.\n"
-                f"  Primeira reserva: linha {primeira['linha']} | "
-                f"check-in {primeira['checkin'].strftime('%d/%m/%Y')} | "
-                f"apto {primeira['apto']} | {primeira['nome']}\n"
-                f"  Reserva seguinte: linha {segunda['linha']} | "
-                f"check-in {segunda['checkin'].strftime('%d/%m/%Y')} | "
-                f"apto {segunda['apto']} | {segunda['nome']}"
+        if primeira["checkin"] > segunda["checkin"]:
+            inversoes_data.append((primeira, segunda))
+
+    if inversoes_data:
+        print(
+            f"\\nAVISO: encontradas {len(inversoes_data)} inversão(ões) "
+            f"de data na área operacional a partir de "
+            f"{data_inicio_execucao.strftime('%d/%m/%Y')}."
+        )
+        print(
+            "  As reservas existentes serão preservadas exatamente "
+            "nas linhas atuais; a sincronização continuará."
+        )
+        for primeira, segunda in inversoes_data[:5]:
+            print(
+                f"  Linhas {primeira['linha']} -> {segunda['linha']}: "
+                f"{primeira['checkin'].strftime('%d/%m/%Y')} "
+                f"({primeira['apto']}) -> "
+                f"{segunda['checkin'].strftime('%d/%m/%Y')} "
+                f"({segunda['apto']})"
             )
+        if len(inversoes_data) > 5:
+            print(f"  ... e mais {len(inversoes_data) - 5} inversão(ões).")
 
     if not existentes_sincronizacao:
         ultima_linha = max(
@@ -580,14 +590,14 @@ def planejar_insercoes(existentes, novas):
         {
             "tipo": "existente",
             "registro": r,
-            "chave": chave_reserva(r["checkin"], r["apto"]),
+            # Posicionamento por data, sem desempate sobre reservas existentes.\n            "chave": r["checkin"],
             "linha_original": r["linha"],
         }
         for r in existentes_sincronizacao
     ]
 
     for reserva in novas_ordenadas:
-        nova_chave = chave_reserva(reserva["checkin"], reserva["apto"])
+        nova_chave = reserva["checkin"]
 
         # Inserir antes da primeira reserva existente que seja
         # cronologicamente posterior. Em caso de mesma chave, as novas
