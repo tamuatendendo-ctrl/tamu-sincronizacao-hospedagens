@@ -554,7 +554,7 @@ def planejar_insercoes(existentes, novas):
 
     if inversoes_data:
         print(
-            f"\\nAVISO: encontradas {len(inversoes_data)} inversão(ões) "
+            f"\nAVISO: encontradas {len(inversoes_data)} inversão(ões) "
             f"de data na área operacional a partir de "
             f"{data_inicio_execucao.strftime('%d/%m/%Y')}."
         )
@@ -590,7 +590,8 @@ def planejar_insercoes(existentes, novas):
         {
             "tipo": "existente",
             "registro": r,
-            # Posicionamento por data, sem desempate sobre reservas existentes.\n            "chave": r["checkin"],
+            # Posicionamento por data, sem desempate sobre reservas existentes.
+            "chave": r["checkin"],
             "linha_original": r["linha"],
         }
         for r in existentes_sincronizacao
