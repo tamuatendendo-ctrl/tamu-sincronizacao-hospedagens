@@ -590,19 +590,19 @@ def planejar_insercoes(existentes, novas):
         {
             "tipo": "existente",
             "registro": r,
-            # Posicionamento por data, sem desempate sobre reservas existentes.
-            "chave": r["checkin"],
+            # Posicionamento por data e apartamento, sem mover reservas existentes.
+            "chave": chave_reserva(r["checkin"], r["apto"]),
             "linha_original": r["linha"],
         }
         for r in existentes_sincronizacao
     ]
 
     for reserva in novas_ordenadas:
-        nova_chave = reserva["checkin"]
+        nova_chave = chave_reserva(reserva["checkin"], reserva["apto"])
 
-        # Inserir antes da primeira reserva existente que seja
-        # cronologicamente posterior. Em caso de mesma chave, as novas
-        # ficam juntas, mantendo a ordem pelo ID.
+        # Inserir antes da primeira reserva existente cuja chave completa
+        # (check-in + apartamento) seja maior. As linhas existentes não
+        # são reordenadas; somente a posição das novas reservas é calculada.
         pos = len(virtual)
         for i, item in enumerate(virtual):
             if item["tipo"] == "existente" and item["chave"] > nova_chave:
